@@ -188,6 +188,14 @@ button{cursor:pointer}
 .add{margin-top:14px;width:100%;height:58px;border:2px dashed #c6c8d9;border-radius:16px;background:transparent;color:var(--text);font-size:18px;font-weight:700}
 .add:hover{border-color:var(--acc);color:var(--acc)}
 .empty{color:var(--muted);text-align:center;padding:30px;margin:0}
+.lib-h{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap}
+.lib-h h1{margin:0;font-size:clamp(24px,4vw,32px);font-weight:800}
+.lib-h p{margin:0;color:var(--muted)}
+.zc{background:#fff;border:1px solid var(--rule);border-radius:18px;padding:14px 16px;display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap}
+.zc-t{flex:1 1 240px}
+.zc-t h2{margin:0;font-size:20px;font-weight:700;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zc-t p{margin:2px 0 0;color:var(--muted);font-size:15px}
+.zc-b{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .dlg{border:0;border-radius:20px;padding:0;max-width:min(94vw,720px);width:100%;color:var(--text);background:#fff;box-shadow:0 24px 80px rgba(0,0,0,.35)}
 .dlg::backdrop{background:rgba(10,12,30,.6)}
 .dlg-in{padding:22px;display:grid;gap:10px}
@@ -204,7 +212,11 @@ button{cursor:pointer}
 <main id="v-setup" class="view">
   <header class="sbar">
     <div class="logo"><span class="lgd" aria-hidden="true"><i class="tA"></i><i class="tB"></i><i class="tC"></i><i class="tD"></i></span>Live Quiz</div>
-    <div class="sbar-r">
+    <div class="sbar-r" id="lib-bar">
+      <button class="btn pri" id="lib-new" type="button">+ New quiz</button>
+    </div>
+    <div class="sbar-r" id="ed-bar" hidden>
+      <a class="btn ghost" id="ed-back" href="#host">&larr; All quizzes</a>
       <button class="btn ghost" id="ed-io" type="button">Import / export</button>
       <button class="btn pri" id="ed-start" type="button">Start game</button>
     </div>
@@ -215,6 +227,12 @@ button{cursor:pointer}
       <button class="btn pri" id="ed-resume-go" type="button">Reopen game</button>
       <button class="btn ghost" id="ed-resume-x" type="button">Discard</button>
     </div>
+    <section id="lib">
+      <div class="lib-h"><h1>My quizzes</h1><p id="lib-sum"></p></div>
+      <div id="lib-list" class="qlist"></div>
+      <button class="add" id="lib-add" type="button">+ New quiz</button>
+    </section>
+    <section id="ed" hidden>
     <section class="smeta">
       <input id="ed-title" class="ttl" maxlength="80" placeholder="Quiz title" aria-label="Quiz title">
       <div class="smeta-r">
@@ -227,6 +245,7 @@ button{cursor:pointer}
     <div id="ed-list" class="qlist"></div>
     <button class="add" id="ed-add" type="button">+ Add question</button>
     <input type="file" id="ed-file" accept="image/*" hidden>
+    </section>
   </div>
 </main>
 
@@ -446,7 +465,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
   del(k) { try { localStorage.removeItem(k); } catch {} }
 };
-const QKEY = 'lq.quiz.v1', GKEY = 'lq.game.v1', MEKEY = 'lq.me.v1', JBKEY = 'lq.joinbase';
+const QKEY = 'lq.quiz.v1', LKEY = 'lq.lib.v1', GKEY = 'lq.game.v1', MEKEY = 'lq.me.v1', JBKEY = 'lq.joinbase';
 let toastT;
 function toast(msg, ms = 2800) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 function show(id) { for (const v of document.querySelectorAll('.view')) v.classList.toggle('on', v.id === id); document.body.classList.toggle('light', id === 'v-setup'); }
@@ -526,19 +545,29 @@ const SAMPLE = { title: 'Science warm-up', speed: true, sample: true, qs: [
   { x: 'True or false: sunlight takes about 8 minutes to reach Earth.', o: ['True', 'False'], c: 0, l: 10 }
 ] };
 const fixQ = q => { q.id = q.id || rid(8); q.x = String(q.x || ''); q.o = (Array.isArray(q.o) ? q.o : []).slice(0, 4).map(String); while (q.o.length < 2) q.o.push(''); q.c = Math.min(Math.max(q.c | 0, 0), q.o.length - 1); q.l = TIMES.includes(+q.l) ? +q.l : 20; if (q.img && !/^data:image\//.test(q.img)) q.img = null; return q; };
-function loadQuiz() { const q = store.get(QKEY); const z = q && Array.isArray(q.qs) ? q : JSON.parse(JSON.stringify(SAMPLE)); z.qs = z.qs.map(fixQ); return z; }
-let quiz = loadQuiz();
-let qSaveT;
+/* The library: every quiz is saved under its own key on this computer, and LKEY keeps their order. */
+const zkey = id => 'lq.quiz.' + id;
+const FULL = 'Couldn\u2019t save on this computer \u2014 the pictures may be too large.';
+const fixZ = z => { z.id = z.id || rid(8); z.title = String(z.title || ''); z.qs = (Array.isArray(z.qs) ? z.qs : []).map(fixQ); return z; };
+const zName = z => z.title.trim() || 'Untitled quiz';
+function loadLib() {
+  const ids = store.get(LKEY);
+  if (Array.isArray(ids)) return ids.map(id => { const z = store.get(zkey(id)); return z && Array.isArray(z.qs) ? fixZ(Object.assign(z, { id })) : null; }).filter(Boolean);
+  const old = store.get(QKEY);   // the one quiz that earlier versions kept
+  return [fixZ(old && Array.isArray(old.qs) ? old : JSON.parse(JSON.stringify(SAMPLE)))];
+}
+let libFresh = !Array.isArray(store.get(LKEY)), lib = loadLib(), quiz = null, qSaveT, qDirty = false;
+const saveLib = () => store.set(LKEY, lib.map(z => z.id));
 function saveQuiz(immediate) {
   clearTimeout(qSaveT);
-  const f = () => { if (!store.set(QKEY, quiz)) toast('Couldn\u2019t save on this computer \u2014 the pictures may be too large.', 4500); };
-  if (immediate) f(); else qSaveT = setTimeout(f, 300);
+  const z = quiz; if (!z) return;
+  const f = () => { qDirty = false; if (!store.set(zkey(z.id), z)) toast(FULL, 4500); };
+  if (immediate) f(); else { qDirty = true; qSaveT = setTimeout(f, 300); }
 }
+window.addEventListener('pagehide', () => { if (qDirty) saveQuiz(true); });
 function touched() { if (quiz.sample) { quiz.sample = false; $('#ed-note').textContent = ''; } saveQuiz(); summary(); }
-function summary() {
-  const n = quiz.qs.length, sec = quiz.qs.reduce((a, q) => a + q.l + 30, 0);
-  $('#ed-sum').textContent = n ? `${plural(n, 'question')} \u00b7 about ${Math.max(1, Math.round(sec / 60))} min` : '';
-}
+const sumText = z => { const n = z.qs.length, sec = z.qs.reduce((a, q) => a + q.l + 30, 0); return n ? `${plural(n, 'question')} \u00b7 about ${Math.max(1, Math.round(sec / 60))} min` : 'No questions yet'; };
+function summary() { $('#ed-sum').textContent = quiz.qs.length ? sumText(quiz) : ''; }
 function cardHTML(q, i) {
   const ops = q.o.map((o, j) => `<div class="op t${L[j]}${q.c === j ? ' ok' : ''}">
       <button type="button" class="mk" data-act="mark" data-j="${j}" aria-pressed="${q.c === j}" aria-label="Mark ${L[j]} as the right answer">${L[j]}</button>
@@ -744,6 +773,7 @@ function changed() { schedulePub(); saveGame(); queueRender(); }
 function queueRender() { if (renderQueued) return; renderQueued = true; requestAnimationFrame(() => { renderQueued = false; renderStage(); }); }
 function setPhase(ph) { G.ph = ph; publishNow(); saveGame(true); renderStage(); }
 function startGame() {
+  if (!quiz) return;
   const errs = validate();
   if (errs.length) {
     renderEditor();
@@ -757,7 +787,7 @@ function startGame() {
     return { id: q.id, x: q.x.trim(), o: pairs.map(p => p[0]), c: pairs.findIndex(p => p[1]), l: q.l };
   });
   const pin = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
-  G = { v: 1, pin, gid: rid(8), seq: 0, ph: 'lobby', qi: -1, t0: 0, dl: 0, preEnd: 0, created: now(), title: (quiz.title || '').trim() || 'Live quiz', speed: quiz.speed !== false, auto: quiz.auto !== false, revEnd: 0, qs, P: {}, order: [], A: {}, K: [] };
+  G = { v: 1, pin, quizId: quiz.id, gid: rid(8), seq: 0, ph: 'lobby', qi: -1, t0: 0, dl: 0, preEnd: 0, created: now(), title: (quiz.title || '').trim() || 'Live quiz', speed: quiz.speed !== false, auto: quiz.auto !== false, revEnd: 0, qs, P: {}, order: [], A: {}, K: [] };
   openStage();
 }
 function openStage() {
@@ -892,7 +922,11 @@ function ldrRun(ol, plan) {
 
 /* ----- host stage rendering ----- */
 let hostLdr = null;
-const imgOf = q => { const src = quiz.qs.find(z => z.id === q.id); return src && src.img && /^data:image\//.test(src.img) ? src.img : null; };
+const imgOf = q => {
+  const own = lib.find(z => z.id === G.quizId);
+  for (const z of own ? [own] : lib) { const s = z.qs.find(x => x.id === q.id); if (s) return s.img && /^data:image\//.test(s.img) ? s.img : null; }
+  return null;
+};
 const figure = q => { const im = imgOf(q); return im ? `<figure class="qi"><img src="${esc(im)}" alt=""></figure>` : ''; };
 const lenCls = (x, a, b) => x.length > b ? ' l2' : x.length > a ? ' l1' : '';
 const tiles = (q, mode, d) => `<div class="tiles${q.o.some(o => o.length > 55) ? ' sm' : ''}">${q.o.map((o, j) => `<div class="tile t${L[j]}${mode === 'rev' ? (j === q.c ? ' yes' : ' no') : ''}"><b>${L[j]}</b><span>${esc(o)}</span>${mode === 'rev' ? `<em>${d[j]}</em>` : ''}</div>`).join('')}</div>`;
@@ -970,7 +1004,7 @@ const VIEWS = {
     return `<div class="end">
       <h1 class="end-h">${esc(G.title)}: final results</h1>
       <div class="podium">${[1, 0, 2].map(k => top[k] ? `<div class="pod p${k + 1}"><span class="pn">${esc(G.P[top[k]].n)}</span><span class="ps">${num(G.P[top[k]].s)} pts</span><div class="blk">${G.P[top[k]].r}</div></div>` : '<div class="pod"></div>').join('')}</div>
-      <div class="end-b"><button type="button" class="btn" id="e-csv">Download results (CSV)</button><button type="button" class="btn" id="e-copy">Copy results</button><button type="button" class="btn" id="e-again">Play again (new PIN)</button><button type="button" class="btn" id="e-edit">Back to editor</button></div>
+      <div class="end-b"><button type="button" class="btn" id="e-csv">Download results (CSV)</button><button type="button" class="btn" id="e-copy">Copy results</button><button type="button" class="btn" id="e-again">Play again (new PIN)</button><button type="button" class="btn" id="e-edit">Back to my quizzes</button></div>
       ${ps.length ? `<table class="restbl"><thead><tr><th>#</th><th>Name</th><th class="n">Score</th><th class="n">Correct</th></tr></thead><tbody>${rows}</tbody></table>` : ''}
     </div>`;
   }
@@ -1042,8 +1076,20 @@ document.addEventListener('keydown', e => {
 });
 
 /* ----- host: setup screen, resume ----- */
+let setupKey = null;
 function openSetup() {
-  show('v-setup'); renderEditor();
+  if (libFresh) {   // first visit to the host page: keep what is in memory, and retire the old single-quiz key
+    libFresh = false;
+    for (const z of lib) if (!store.set(zkey(z.id), z)) { store.del(QKEY); store.set(zkey(z.id), z); }
+    if (saveLib()) store.del(QKEY);
+  }
+  if (qDirty) saveQuiz(true);
+  const id = (location.hash.match(/^#host\/([a-z0-9]+)$/) || [])[1], z = id ? lib.find(x => x.id === id) : null;
+  if (id && !z) { try { history.replaceState(null, '', location.pathname + location.search + '#host'); } catch {} }
+  show('v-setup');
+  $('#lib').hidden = $('#lib-bar').hidden = !!z; $('#ed').hidden = $('#ed-bar').hidden = !z;
+  if (z) { quiz = z; renderEditor(); } else renderLib();
+  if (setupKey !== (z ? z.id : '')) { setupKey = z ? z.id : ''; window.scrollTo(0, 0); }
   const g = store.get(GKEY), box = $('#ed-resume');
   if (g && g.v === 1 && g.P && now() - (g.saved || g.created) < 12 * 3600e3) {
     const n = Object.keys(g.P).length;
@@ -1054,6 +1100,7 @@ function openSetup() {
 $('#ed-resume-go').addEventListener('click', () => {
   const g = store.get(GKEY); if (!g) return;
   G = g; G.seq += 1000; const t = now(); for (const p in G.P) G.P[p].seen = t;
+  quiz = lib.find(z => z.id === G.quizId) || quiz;
   if (G.ph === 'rev') G.revEnd = t + REV_MS;
   openStage(); publishNow();
 });
@@ -1063,6 +1110,46 @@ $('#ed-resume-x').addEventListener('click', async () => {
   if (g && g.pin) { const n = new Net(g.pin, () => {}); n.onConnect = rec => { try { rec.c.publish(n.sTopic, '', { retain: true, qos: 1 }); } catch {} }; n.start(n.uTopic); setTimeout(() => n.stop(), 6000); }
 });
 $('#ed-start').addEventListener('click', startGame);
+
+/* ----- host: the list of quizzes ----- */
+function go(hash) {
+  try { history.pushState(null, '', location.pathname + location.search + hash); } catch { location.hash = hash; return; }
+  openSetup();
+}
+function renderLib() {
+  $('#lib-sum').textContent = lib.length === 1 ? '1 quiz' : lib.length ? lib.length + ' quizzes' : '';
+  $('#lib-list').innerHTML = lib.map(z => `<article class="zc" data-id="${esc(z.id)}">
+      <div class="zc-t"><h2>${esc(zName(z))}</h2><p>${sumText(z)}${z.sample ? ' \u00b7 sample questions' : ''}</p></div>
+      <div class="zc-b">
+        <button type="button" class="btn pri" data-act="start" aria-label="Start ${esc(zName(z))}">Start</button>
+        <button type="button" class="btn" data-act="edit" aria-label="Edit ${esc(zName(z))}">Edit</button>
+        <button type="button" class="btn ghost" data-act="dup" aria-label="Duplicate ${esc(zName(z))}">Duplicate</button>
+        <button type="button" class="btn ghost" data-act="del" aria-label="Delete ${esc(zName(z))}">Delete</button>
+      </div>
+    </article>`).join('') || '<p class="empty">No quizzes yet. Press \u201c+ New quiz\u201d to write your first one.</p>';
+}
+function newQuiz() {
+  const z = fixZ({ title: '', speed: true, auto: true, qs: [{ x: '', o: ['', '', '', ''], c: 0, l: 20 }] });
+  lib.unshift(z); store.set(zkey(z.id), z); saveLib();
+  go('#host/' + z.id); $('#ed-title').focus();
+}
+$('#lib-new').addEventListener('click', newQuiz);
+$('#lib-add').addEventListener('click', newQuiz);
+$('#lib-list').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'), card = b && b.closest('.zc'); if (!card) return;
+  const i = lib.findIndex(z => z.id === card.dataset.id), z = lib[i], a = b.dataset.act; if (!z) return;
+  if (a === 'edit') go('#host/' + z.id);
+  else if (a === 'start') { quiz = z; if (validate().length) go('#host/' + z.id); startGame(); }
+  else if (a === 'dup') {
+    const c = fixZ(JSON.parse(JSON.stringify(z))); c.id = rid(8); c.title = (zName(z) + ' (copy)').slice(0, 80); c.sample = false; c.qs.forEach(q => { q.id = rid(8); });
+    if (!store.set(zkey(c.id), c)) { toast(FULL, 4500); return; }
+    lib.splice(i + 1, 0, c); saveLib(); renderLib();
+  }
+  else if (a === 'del') {
+    if (!(await confirmBox(`Delete \u201c${zName(z)}\u201d? This can\u2019t be undone.`, 'Delete'))) return;
+    lib = lib.filter(x => x !== z); store.del(zkey(z.id)); saveLib(); if (quiz === z) quiz = null; renderLib();
+  }
+});
 
 /* ================= PLAYER ================= */
 const P = { net: null, pin: '', p: '', n: '', st: null, gid: null, seq: -1, acked: false, kicked: false, closed: false, shown: {}, dl: {}, mine: {}, preEnd: 0, preLen: 1, ans: null, ansAt: 0, me: null, rkey: '', upAt: 0, timers: [] };
@@ -1200,7 +1287,7 @@ $('#p-main').addEventListener('click', e => {
 
 /* ================= routing ================= */
 function route() {
-  if (location.hash === '#host') { if (!G) openSetup(); return; }
+  if (/^#host(\/[a-z0-9]+)?$/.test(location.hash)) { if (!G) openSetup(); return; }
   if (G) return;
   if (!P.net) openJoin();
 }

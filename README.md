@@ -6,13 +6,16 @@ A free live quiz game that runs entirely in the browser. The host shows question
 
 ## Host a session
 
-1. Open https://palashpaul3543.github.io/quiz/#host on the computer connected to the projector or shared screen.
-2. Write your questions, or paste a list with **Import / export**.
-3. Press **Start game**. The lobby shows the join address, a 6-digit PIN and a QR code.
-4. When everyone is in, press **Start quiz** (or Space) and step through the questions.
-5. At the end, download the results as a CSV file.
+1. Open https://palashpaul3543.github.io/quiz/#host on the computer connected to the projector or shared screen. This page lists your quizzes.
+2. Press **+ New quiz** to write one, or **Edit** to change one. Type the questions, or paste a list with **Import / export**.
+3. Press **Start** next to the quiz you want to run. The lobby shows the join address, a 6-digit PIN and a QR code.
+4. When everyone is in, press **Start quiz** (or Space).
+5. Each question closes when time runs out or when everyone has answered. The answer shows for five seconds, then the scoreboard appears by itself; press **Next question** to carry on.
+6. At the end, download the results as a CSV file.
 
-Your quiz is saved in the browser you wrote it in, so prepare it on the same computer and browser you will host from. Use **Import / export** to move a quiz to another computer as text (pictures are not included).
+You can keep as many quizzes as you like. They are saved in the browser you wrote them in, so prepare them on the same computer and browser you will host from. Use **Import / export** to move a quiz to another computer as text (pictures are not included).
+
+Each quiz has two switches: **Faster answers score more** (a correct answer earns 1,000 points if instant, sliding to 500 at the buzzer) and **Show scoreboard automatically**.
 
 ## Join as a player
 
