@@ -172,6 +172,7 @@ button{cursor:pointer}
   <header class="pbar">
     <span class="pname" id="p-name"></span>
     <span class="pscore" id="p-score"></span>
+    <button class="psnd" id="p-snd" type="button" aria-label="Sound on" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button>
     <span class="net wait" id="p-net"><i></i><b>Connecting</b></span>
   </header>
   <section id="p-main" class="pmain" aria-live="polite"></section>
@@ -455,6 +456,13 @@ h1,h2,.logo,.qx,.big1,.rt,.rp,.pq,.ttl,.jc .pin,.ring span,.ac b,.dbar b,.fin .f
 .tbar,.pbar,.sbar{background:var(--teal);color:#fff;border-bottom:0;--dim:rgba(255,255,255,.84);--line:rgba(255,255,255,.4)}
 .tbar .btn.ghost,.sbar .btn.ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6)}
 .net{background:rgba(255,255,255,.16);color:#fff}
+.psnd{flex:none;display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff}
+.psnd svg{width:20px;height:20px}
+.psnd path{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.psnd path:first-child{fill:currentColor;stroke:none}
+.psnd .x,.psnd.off .w{display:none}
+.psnd.off .x{display:block}
+.psnd.off{background:rgba(0,0,0,.22)}
 .logo{flex-wrap:wrap;gap:.42em}
 .kgp{flex:none;display:inline-block;height:1.34em;aspect-ratio:171/192;background:var(--kgp) center/contain no-repeat}
 .jcard .kgp{background:var(--teal);-webkit-mask:var(--kgp) center/contain no-repeat;mask:var(--kgp) center/contain no-repeat}
@@ -932,15 +940,14 @@ function tone(a, at, freq, vol, dur, type) {
   o.connect(g); g.connect(a.destination); o.start(at); o.stop(at + dur + 0.03);
 }
 const tickStep = rem => rem <= 5000 ? 250 : rem <= 10000 ? 500 : 1000;   // one tick a second, then two, then four
-function tickLoop() {
-  if (!G || G.ph !== 'q' || !soundOn || document.hidden) return;
-  const t = now(); if (t > G.dl + 200) return;
+function tickRun(dl, key) {   // plays the ticks that fall due in the next instant, counted back from the deadline dl
+  if (!soundOn || document.hidden) return;
+  const t = now(); if (t > dl + 200) return;
   const a = audio(); if (!a) return;
-  if (nextTick < t - 300 || nextTick > G.dl) { const s = tickStep(G.dl - t); nextTick = G.dl - Math.floor((G.dl - t) / s) * s; }
+  if (nextTick < t - 300 || nextTick > t + 1500) { const s = tickStep(dl - t); nextTick = dl - Math.floor((dl - t) / s) * s; }   // (re)start on the next beat; small shifts of dl keep the beat
   while (nextTick < t + 120) {
-    const rem = G.dl - nextTick, at = a.currentTime + Math.max(0, nextTick - t) / 1000;
+    const rem = dl - nextTick, at = a.currentTime + Math.max(0, nextTick - t) / 1000;
     if (rem <= 0) {   // time is up: two falling notes
-      const key = G.qi + ':' + G.t0;
       if (upKey !== key) { upKey = key; tone(a, at, 440, 0.32, 0.3, 'sawtooth'); tone(a, at + 0.22, 330, 0.32, 0.55, 'sawtooth'); }
       break;
     }
@@ -949,12 +956,25 @@ function tickLoop() {
     nextTick += tickStep(rem);
   }
 }
-function sndLabel() { const b = $('#s-snd'); b.textContent = soundOn ? 'Sound on' : 'Sound off'; b.setAttribute('aria-pressed', String(soundOn)); }
-$('#s-snd').addEventListener('click', () => {
+function tickLoop() { if (G && G.ph === 'q') tickRun(G.dl, 'h' + G.qi + ':' + G.t0); }
+function playerTickLoop() {   // on a player's own device the clock ticks until that player has answered
+  const m = P.st; if (!m || m.ph !== 'q' || P.kicked || P.closed) return;
+  const qi = m.qi; if (P.dl[qi] == null || P.mine[qi] != null || (Array.isArray(m.x) && m.x.includes(P.p))) return;
+  tickRun(P.dl[qi], 'p' + P.gid + ':' + qi);
+}
+function sndLabel() {
+  const b = $('#s-snd'), p = $('#p-snd'), t = soundOn ? 'Sound on' : 'Sound off';
+  b.textContent = t; b.setAttribute('aria-pressed', String(soundOn));
+  p.setAttribute('aria-label', t); p.title = t; p.setAttribute('aria-pressed', String(soundOn)); p.classList.toggle('off', !soundOn);
+}
+function toggleSound() {
   soundOn = !soundOn; store.set(SNDKEY, soundOn); sndLabel();
   if (soundOn) { const a = audio(); if (a) tone(a, a.currentTime, 1040, 0.2, 0.06, 'triangle'); }
-});
-const unlockSound = () => { if (G && soundOn) audio(); };   // browsers only let sound start after a click or a key press
+}
+$('#s-snd').addEventListener('click', toggleSound);
+$('#p-snd').addEventListener('click', toggleSound);
+sndLabel();
+const unlockSound = () => { if ((G || P.net) && soundOn) audio(); };   // browsers only let sound start after a tap, a click or a key press
 document.addEventListener('pointerdown', unlockSound, true);
 document.addEventListener('keydown', unlockSound, true);
 
@@ -1348,7 +1368,7 @@ function join(pin, name, pid) {
   Object.assign(P, { pin, n: name, p: pid, st: null, gid: null, seq: -1, acked: false, kicked: false, closed: false, shown: {}, dl: {}, mine: {}, ans: null, me: null, rkey: '', upAt: 0 });
   store.set(MEKEY, { pin, p: pid, n: name, t: now() });
   try { history.replaceState(null, '', location.pathname + location.search + '#' + pin); } catch {}
-  show('v-play'); wantAwake = true; keepAwake();
+  show('v-play'); wantAwake = true; keepAwake(); if (soundOn) audio();
   P.net = activeNet = new Net(pin, onPlayerMsg);
   P.net.onStatus = up => { if (up && !P.upAt) P.upAt = now(); netPill($('#p-net'), P.net); renderPlayer(); };
   P.net.onConnect = () => sendJoin();
@@ -1356,7 +1376,8 @@ function join(pin, name, pid) {
   P.timers = [
     setInterval(() => { if (!P.acked && !P.kicked) sendJoin(); }, 2500),
     setInterval(() => { if (P.acked) send({ t: 'h', p: P.p }, 0); }, 8000),
-    setInterval(playerTick, 200)
+    setInterval(playerTick, 200),
+    setInterval(playerTickLoop, 50)
   ];
   renderPlayer();
 }

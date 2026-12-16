@@ -15,7 +15,7 @@ The same game is also served at https://palashpaul3543.github.io/quiz/, and the 
 5. Each question closes when time runs out or when everyone has answered. The answer shows for five seconds, then the scoreboard appears by itself; press **Next question** to carry on.
 6. At the end, download the results as a CSV file.
 
-While a question is open the host's screen plays a ticking clock that speeds up and gets louder in the last ten seconds. Use **Sound on / Sound off** in the top bar to mute it; players' devices stay silent.
+While a question is open the host's screen plays a ticking clock that speeds up and gets louder in the last ten seconds. Use **Sound on / Sound off** in the top bar to mute it. Each player's device ticks too, until that player has answered, and has its own speaker button to mute it.
 
 You can keep as many quizzes as you like. They are saved in the browser you wrote them in, so prepare them on the same computer and browser you will host from. Use **Import / export** to move a quiz to another computer as text (pictures are not included).
 
