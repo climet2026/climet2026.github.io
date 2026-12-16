@@ -124,6 +124,9 @@ button{cursor:pointer}
 .top3 li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .top3 li.me{background:#fff;color:var(--text)}
 .top3 li.gap{background:none;justify-content:center;padding:0;color:var(--dim);line-height:1}
+.top3.ldr{--rh:44px;--gap:8px}
+.top3.ldr>li{align-items:center}
+.top3.own{margin-top:8px}
 .lbr{margin:0;padding:6px 16px;border-radius:99px;font-weight:700}
 .lbr.good{background:var(--ok)}.lbr.bad{background:var(--bad)}.lbr.none{background:var(--ink3)}
 .spin{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,.15);border-top-color:var(--acc);animation:sp 1s linear infinite}
@@ -343,20 +346,26 @@ time: 20</pre>
 .got b{color:#fff}
 .board{max-width:920px;width:100%;margin:0 auto}
 .board h1{text-align:center;font-size:clamp(30px,3.6vw,56px);margin:0 0 clamp(12px,2.4vh,30px)}
-.ranks{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.ranks li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:clamp(10px,1.6vw,20px);background:var(--ink3);border-radius:16px;padding:clamp(10px,1.6vh,18px) clamp(14px,1.8vw,24px);font-size:clamp(18px,2.2vw,32px);font-weight:600;animation:rise .45s ease-out both}
-.ranks li:first-child{background:#fff;color:var(--text)}
-.ranks li:nth-child(2){animation-delay:.06s}.ranks li:nth-child(3){animation-delay:.12s}.ranks li:nth-child(4){animation-delay:.18s}.ranks li:nth-child(5){animation-delay:.24s}
+.ranks{list-style:none;margin:0;padding:0;font-size:clamp(18px,2.2vw,32px);--rh:calc(1.8em + 2*clamp(10px,1.6vh,18px));--gap:10px;animation:rise .45s ease-out both}
+.ranks li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:clamp(10px,1.6vw,20px);background:var(--ink3);border-radius:16px;padding:0 clamp(14px,1.8vw,24px);font-weight:600}
+.ranks li.ldr-top{background:#fff;color:var(--text)}
 @keyframes rise{from{transform:translateY(14px);opacity:0}}
-.rk{width:1.8em;height:1.8em;display:grid;place-items:center;border-radius:10px;background:rgba(255,255,255,.13);font-weight:800}
-.ranks li:first-child .rk{background:var(--acc);color:#fff}
+.rk{width:1.8em;height:1.8em;display:grid;place-items:center;border-radius:10px;background:rgba(255,255,255,.13);font-weight:800;transition:background-color .6s ease,color .6s ease}
+.ranks li.ldr-top .rk{background:var(--acc);color:#fff}
 .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mv{font-size:.62em;font-weight:700;white-space:nowrap}
 .mv.up{color:#2bd38f}.mv.dn{color:#ff8f86}
-.ranks li:first-child .mv.up{color:var(--ok)}
-.ranks li:first-child .mv.dn{color:var(--bad)}
+.ranks li.ldr-top .mv.up{color:var(--ok)}
+.ranks li.ldr-top .mv.dn{color:var(--bad)}
 .sc{font-variant-numeric:tabular-nums;font-weight:800;text-align:right}
 .more{text-align:center;color:var(--dim);margin:14px 0 0}
+.ldr{position:relative;height:calc(var(--n)*(var(--rh) + var(--gap)) - var(--gap))}
+.ldr>li{position:absolute;left:0;right:0;top:0;height:var(--rh);transform:translateY(calc(var(--i)*(var(--rh) + var(--gap))));transition:transform 1s cubic-bezier(.5,0,.15,1),opacity .6s ease,background-color .6s ease,color .6s ease}
+.ldr>li.ldr-out{opacity:0}
+.ldr>li.ldr-hi{z-index:1}
+.ldr-g1,.ldr-g2{opacity:0;transition:opacity .4s ease}
+.ldr-s1 .ldr-g1,.ldr-s2 .ldr-g2{opacity:1}
+@media (prefers-reduced-motion:reduce){.ldr>li,.ldr-g1,.ldr-g2,.rk{transition:none}}
 .end{max-width:1100px;width:100%;margin:0 auto;display:grid;gap:clamp(16px,3vh,30px)}
 .end-h{text-align:center;margin:0;font-size:clamp(26px,3vw,46px);line-height:1.15}
 .podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:clamp(8px,1.5vw,20px);max-width:840px;width:100%;margin:0 auto}
@@ -828,7 +837,53 @@ function csv() {
   return rows.map(r => r.map(v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n']/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n');
 }
 
+/* ----- animated leaderboard: rows start in last question's order, take their new points, then slide to the new order ----- */
+const LDR_N = 5;
+function ldrPlan(list) {
+  const at = new Map(list.map((e, k) => [e.p, k]));
+  const by = f => [...list].sort((a, b) => f(b) - f(a) || at.get(a.p) - at.get(b.p));
+  const ranks = (o, f) => { const r = new Map(); o.forEach((e, k) => r.set(e.p, k && f(e) === f(o[k - 1]) ? r.get(o[k - 1].p) : k + 1)); return r; };
+  const was = e => e.s - e.d, is = e => e.s;
+  const o1 = by(is), r1 = ranks(o1, is), moved = list.some(e => was(e) > 0);
+  const o0 = moved ? by(was) : o1, r0 = moved ? ranks(o0, was) : r1;
+  const t0 = o0.slice(0, LDR_N), t1 = o1.slice(0, LDR_N);
+  return { n: t1.length, moved, rows: [...new Set([...t1, ...t0])].map(e => ({ ...e, from: t0.indexOf(e), to: t1.indexOf(e), r0: r0.get(e.p), r1: r1.get(e.p) })) };
+}
+const ldrLi = (e, n, cls = '') => `<li class="${cls}${e.from < 0 ? ' ldr-out' : ''}${e.from === 0 ? ' ldr-top' : ''}" data-p="${esc(e.p)}"${e.from < 0 ? ' aria-hidden="true"' : ''} style="--i:${e.from < 0 ? n : e.from}">`;
+function countTo(el, a, b, ms) {
+  if (!ms || a === b) { el.textContent = num(b); return; }
+  const t0 = performance.now();
+  const f = t => { if (!el.isConnected) return; const k = Math.min(1, Math.max(0, (t - t0) / ms)); el.textContent = num(Math.round(a + (b - a) * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+  setTimeout(() => { if (el.isConnected) el.textContent = num(b); }, ms + 400);
+}
+function ldrRun(ol, plan) {
+  if (!ol || !plan) return;
+  const box = ol.parentElement, still = document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const els = new Map([...ol.children].map(li => [li.dataset.p, li]));
+  const points = () => {
+    if (!ol.isConnected) return;
+    box.classList.add('ldr-s1');
+    for (const e of plan.rows) { const sc = els.get(e.p)?.querySelector('[data-sc]'); if (sc) countTo(sc, e.s - e.d, e.s, still ? 0 : 900); }
+  };
+  const places = () => {
+    if (!ol.isConnected) return;
+    box.classList.add('ldr-s2');
+    for (const e of plan.rows) {
+      const li = els.get(e.p); if (!li) continue;
+      li.style.setProperty('--i', e.to < 0 ? plan.n : e.to);
+      li.classList.toggle('ldr-out', e.to < 0); li.classList.toggle('ldr-top', e.to === 0);
+      li.classList.toggle('ldr-hi', e.to >= 0 && (e.from < 0 || e.to < e.from));
+      if (e.to < 0) li.setAttribute('aria-hidden', 'true'); else li.removeAttribute('aria-hidden');
+      const rk = li.querySelector('[data-rk]'); if (rk) { if (still) rk.textContent = e.r1; else setTimeout(() => { rk.textContent = e.r1; }, 450); }
+    }
+  };
+  if (still) { points(); places(); return; }
+  setTimeout(points, 600); setTimeout(places, 1800);
+}
+
 /* ----- host stage rendering ----- */
+let hostLdr = null;
 const imgOf = q => { const src = quiz.qs.find(z => z.id === q.id); return src && src.img && /^data:image\//.test(src.img) ? src.img : null; };
 const figure = q => { const im = imgOf(q); return im ? `<figure class="qi"><img src="${esc(im)}" alt=""></figure>` : ''; };
 const lenCls = (x, a, b) => x.length > b ? ' l2' : x.length > a ? ' l1' : '';
@@ -893,12 +948,13 @@ const VIEWS = {
     </div>`;
   },
   board() {
-    const ps = rerank(), top = ps.slice(0, 5), A = G.A[G.qi] || {};
-    return `<div class="board"><h1>Scoreboard</h1><ol class="ranks">${top.map(p => {
-      const pl = G.P[p], gain = A[p] && A[p].pts ? `<span class="mv up">+${num(A[p].pts)}</span>` : '';
-      const mv = G.qi > 0 && pl.pr && pl.pr !== pl.r ? (pl.pr > pl.r ? `<span class="mv up">\u25b2 ${pl.pr - pl.r}</span>` : `<span class="mv dn">\u25bc ${pl.r - pl.pr}</span>`) : '';
-      return `<li><span class="rk">${pl.r}</span><span class="nm">${esc(pl.n)}</span><span>${gain} ${mv}</span><span class="sc">${num(pl.s)}</span></li>`;
-    }).join('')}</ol>${ps.length > 5 ? `<p class="more">+ ${plural(ps.length - 5, 'more player')}</p>` : ''}</div>`;
+    const ps = rerank(), A = G.A[G.qi] || {};
+    const plan = hostLdr = ldrPlan(players().map(p => ({ p, n: G.P[p].n, s: G.P[p].s, d: (A[p] && A[p].pts) || 0 })));
+    return `<div class="board"><h1>Scoreboard</h1><ol class="ranks ldr" id="ldr-host" style="--n:${plan.n}">${plan.rows.map(e => {
+      const gain = e.d ? `<span class="mv up ldr-g1">+${num(e.d)}</span>` : '';
+      const mv = plan.moved && e.r0 !== e.r1 ? (e.r0 > e.r1 ? `<span class="mv up ldr-g2">\u25b2 ${e.r0 - e.r1}</span>` : `<span class="mv dn ldr-g2">\u25bc ${e.r1 - e.r0}</span>`) : '';
+      return `${ldrLi(e, plan.n)}<span class="rk" data-rk>${e.r0}</span><span class="nm">${esc(e.n)}</span><span>${gain} ${mv}</span><span class="sc" data-sc>${num(e.s - e.d)}</span></li>`;
+    }).join('')}</ol>${ps.length > LDR_N ? `<p class="more">+ ${plural(ps.length - LDR_N, 'more player')}</p>` : ''}</div>`;
   },
   end() {
     const ps = rerank(), top = ps.slice(0, 3);
@@ -915,7 +971,7 @@ const NEXT = { lobby: 'Start quiz', pre: 'Skip intro', q: 'Show answer', board: 
 function renderStage() {
   if (!G) return;
   const key = G.ph + ':' + G.qi;
-  if (key !== rKey) { rKey = key; $('#s-main').innerHTML = VIEWS[G.ph](); $('#s-main').scrollTop = 0; }
+  if (key !== rKey) { rKey = key; $('#s-main').innerHTML = VIEWS[G.ph](); $('#s-main').scrollTop = 0; if (G.ph === 'board') ldrRun($('#ldr-host'), hostLdr); }
   const n = players().length;
   $('#s-title').textContent = G.title;
   $('#s-prog').textContent = G.ph === 'lobby' ? 'Lobby' : G.ph === 'end' ? 'Final results' : `Question ${G.qi + 1} of ${G.qs.length}`;
@@ -1078,7 +1134,7 @@ function renderPlayer() {
   const m = P.st, me = P.me, main = $('#p-main');
   $('#p-name').textContent = P.n;
   $('#p-score').textContent = me ? num(me.s) + ' pts' : '';
-  let key, html;
+  let key, html, ldr = null;
   const cdHTML = '<div class="cd"><div class="cdb"><i id="pc-i"></i></div><span id="pc-n"></span></div>';
   if (P.kicked) { key = 'kick'; html = `<div class="center"><p class="big1">You were removed</p><p class="sub">The host removed you from this game.</p><button class="btn" id="pl-back" type="button">Back to join</button></div>`; }
   else if (P.closed && !(m && m.ph === 'end')) { key = 'closed'; html = `<div class="center"><p class="big1">Game over</p><p class="sub">The host has closed this game. Thanks for playing!</p><button class="btn" id="pl-back" type="button">Join another game</button></div>`; }
@@ -1104,11 +1160,11 @@ function renderPlayer() {
     }
   }
   else if (m.ph === 'board' && m.q && m.P && m.P[P.p]) {
-    const mine = m.P[P.p], ids = Object.keys(m.P).sort((a, b) => m.P[a].r - m.P[b].r), top = ids.slice(0, 5);
-    const ok = mine.a === m.c, none = mine.a == null || mine.a < 0;
-    const row = p => `<li${p === P.p ? ' class="me"' : ''}><span>${m.P[p].r}. ${esc(m.P[p].n)}</span><span>${num(m.P[p].s)}</span></li>`;
+    const mine = m.P[P.p], ok = mine.a === m.c, none = mine.a == null || mine.a < 0;
+    ldr = ldrPlan(Object.keys(m.P).map(p => ({ p, n: m.P[p].n, s: m.P[p].s, d: m.P[p].p || 0 })));
+    const inTop = ldr.rows.some(e => e.p === P.p && e.to >= 0);
     key = 'board' + m.qi;
-    html = `<div class="center"><p class="kick">Scoreboard · question ${m.qi + 1} of ${m.qn}</p><p class="lbr ${none ? 'none' : ok ? 'good' : 'bad'}">${none ? 'No answer' : ok ? 'Correct +' + num(mine.p) : 'Incorrect'}</p><ol class="top3">${top.map(row).join('')}${top.includes(P.p) ? '' : '<li class="gap" aria-hidden="true">⋮</li>' + row(P.p)}</ol><p class="sub">You’re ${ord(mine.r)} of ${m.n}</p><p class="sub">Next question coming up…</p></div>`;
+    html = `<div class="center"><p class="kick">Scoreboard \u00b7 question ${m.qi + 1} of ${m.qn}</p><p class="lbr ${none ? 'none' : ok ? 'good' : 'bad'}">${none ? 'No answer' : ok ? 'Correct +' + num(mine.p) : 'Incorrect'}</p><ol class="top3 ldr" id="ldr-me" style="--n:${ldr.n}">${ldr.rows.map(e => `${ldrLi(e, ldr.n, e.p === P.p ? 'me' : '')}<span><span data-rk>${e.r0}</span>. ${esc(e.n)}</span><span data-sc>${num(e.s - e.d)}</span></li>`).join('')}</ol>${inTop ? '' : `<ol class="top3 own ldr-g2"><li class="gap" aria-hidden="true">\u22ee</li><li class="me"><span>${mine.r}. ${esc(mine.n)}</span><span>${num(mine.s)}</span></li></ol>`}<p class="sub">You\u2019re ${ord(mine.r)} of ${m.n}</p><p class="sub">Next question coming up\u2026</p></div>`;
   }
   else if ((m.ph === 'rev' || m.ph === 'board') && m.q && me) {
     const ok = me.a === m.c, none = me.a == null || me.a < 0, cls = none ? 'none' : ok ? 'good' : 'bad';
@@ -1121,7 +1177,7 @@ function renderPlayer() {
     html = `<div class="center fin"><p class="kick">Final result</p>${mine ? `<p class="fr">${ord(mine.r)}</p><p class="sub">of ${plural(m.n, 'player')} \u00b7 ${num(mine.s)} pts</p>` : '<p class="big1">The quiz is over</p>'}<ol class="top3">${ids.map(p => `<li${p === P.p ? ' class="me"' : ''}><span>${m.P[p].r}. ${esc(m.P[p].n)}</span><span>${num(m.P[p].s)}</span></li>`).join('')}</ol><p class="sub">Thanks for playing!</p></div>`;
   }
   else { key = 'wait2'; html = `<div class="center"><div class="spin"></div><p class="sub">Waiting for the host\u2026</p></div>`; }
-  if (key !== P.rkey) { P.rkey = key; main.innerHTML = html; }
+  if (key !== P.rkey) { P.rkey = key; main.innerHTML = html; if (ldr) ldrRun($('#ldr-me'), ldr); }
   const ack = $('#pl-ack'); if (ack && m) { const ok = Array.isArray(m.x) && m.x.includes(P.p); ack.textContent = ok ? 'Answer received \u2713' : 'Sending\u2026'; ack.classList.toggle('ok', ok); }
   const pn = $('#pl-n'); if (pn && m) pn.textContent = plural(m.n || 0, 'player') + ' so far';
   playerTickLite();
