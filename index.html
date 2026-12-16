@@ -951,7 +951,7 @@ function onHostMsg(m) {
     if (allAnswered()) closeQuestion();
   }
 }
-function beginQuestion(i) { G.qi = i; G.preEnd = now() + preMs(G.qs[i]); G.A[i] = G.A[i] || {}; setPhase('pre'); }
+function beginQuestion(i) { G.qi = i; G.A[i] = G.A[i] || {}; openAnswers(); }   // straight to the question with its answers, no preview
 function openAnswers() { const q = G.qs[G.qi]; G.t0 = now(); G.dl = G.t0 + q.l * 1000; setPhase('q'); }
 let autoAt = 0;
 const autoRev = () => !!(G && G.ph === 'rev' && G.auto && G.revEnd);
