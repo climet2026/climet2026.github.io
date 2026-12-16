@@ -123,6 +123,9 @@ button{cursor:pointer}
 .top3 li{display:flex;justify-content:space-between;gap:12px;background:var(--ink3);border-radius:12px;padding:10px 14px;font-weight:600}
 .top3 li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .top3 li.me{background:#fff;color:var(--text)}
+.top3 li.gap{background:none;justify-content:center;padding:0;color:var(--dim);line-height:1}
+.lbr{margin:0;padding:6px 16px;border-radius:99px;font-weight:700}
+.lbr.good{background:var(--ok)}.lbr.bad{background:var(--bad)}.lbr.none{background:var(--ink3)}
 .spin{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,.15);border-top-color:var(--acc);animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 </style>
@@ -1099,6 +1102,13 @@ function renderPlayer() {
       key = `q${m.qi}:open`;
       html = `${cdHTML}<p class="pq${q.x.length > 120 ? ' l1' : ''}">${esc(q.x)}</p><div class="opts ${long ? 'col' : 'grid'}${q.o.some(o => o.length > 60) ? ' sm' : ''}">${q.o.map((o, j) => `<button type="button" class="opt t${L[j]}" data-ans="${j}"><b>${L[j]}</b><span>${esc(o)}</span></button>`).join('')}</div>`;
     }
+  }
+  else if (m.ph === 'board' && m.q && m.P && m.P[P.p]) {
+    const mine = m.P[P.p], ids = Object.keys(m.P).sort((a, b) => m.P[a].r - m.P[b].r), top = ids.slice(0, 5);
+    const ok = mine.a === m.c, none = mine.a == null || mine.a < 0;
+    const row = p => `<li${p === P.p ? ' class="me"' : ''}><span>${m.P[p].r}. ${esc(m.P[p].n)}</span><span>${num(m.P[p].s)}</span></li>`;
+    key = 'board' + m.qi;
+    html = `<div class="center"><p class="kick">Scoreboard · question ${m.qi + 1} of ${m.qn}</p><p class="lbr ${none ? 'none' : ok ? 'good' : 'bad'}">${none ? 'No answer' : ok ? 'Correct +' + num(mine.p) : 'Incorrect'}</p><ol class="top3">${top.map(row).join('')}${top.includes(P.p) ? '' : '<li class="gap" aria-hidden="true">⋮</li>' + row(P.p)}</ol><p class="sub">You’re ${ord(mine.r)} of ${m.n}</p><p class="sub">Next question coming up…</p></div>`;
   }
   else if ((m.ph === 'rev' || m.ph === 'board') && m.q && me) {
     const ok = me.a === m.c, none = me.a == null || me.a < 0, cls = none ? 'none' : ok ? 'good' : 'bad';
