@@ -537,6 +537,7 @@ h1,h2,.logo,.qx,.big1,.rt,.rp,.pq,.ttl,.jc .pin,.ring span,.ac b,.dbar b,.fin .f
     <div class="tb-r">
       <span class="net wait" id="s-net"><i></i><b>Connecting</b></span>
       <span class="cnt" id="s-cnt"></span>
+      <button class="btn ghost sm" id="s-snd" type="button" aria-pressed="true">Sound on</button>
       <button class="btn ghost sm" id="s-full" type="button">Full screen</button>
       <button class="btn ghost sm" id="s-end" type="button">End game</button>
     </div>
@@ -592,7 +593,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
   del(k) { try { localStorage.removeItem(k); } catch {} }
 };
-const QKEY = 'lq.quiz.v1', LKEY = 'lq.lib.v1', GKEY = 'lq.game.v1', MEKEY = 'lq.me.v1', JBKEY = 'lq.joinbase';
+const QKEY = 'lq.quiz.v1', LKEY = 'lq.lib.v1', GKEY = 'lq.game.v1', MEKEY = 'lq.me.v1', JBKEY = 'lq.joinbase', SNDKEY = 'lq.sound';
 let toastT;
 function toast(msg, ms = 2800) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 function show(id) { for (const v of document.querySelectorAll('.view')) v.classList.toggle('on', v.id === id); document.body.classList.toggle('light', id === 'v-setup'); }
@@ -917,6 +918,46 @@ function startGame() {
   G = { v: 1, pin, quizId: quiz.id, gid: rid(8), seq: 0, ph: 'lobby', qi: -1, t0: 0, dl: 0, preEnd: 0, created: now(), title: (quiz.title || '').trim() || 'Live quiz', speed: quiz.speed !== false, auto: quiz.auto !== false, revEnd: 0, qs, P: {}, order: [], A: {}, K: [] };
   openStage();
 }
+/* ----- sound on the host screen: a clock tick that speeds up, rises in pitch and gets louder as time runs out ----- */
+let actx = null, soundOn = store.get(SNDKEY, true) !== false, nextTick = 0, tickNo = 0, upKey = '', sndT = null;
+function audio() {
+  if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; try { actx = new C(); } catch { return null; } }
+  if (actx.state === 'suspended') { try { const r = actx.resume(); if (r && r.catch) r.catch(() => {}); } catch {} }
+  return actx.state === 'running' ? actx : null;
+}
+function tone(a, at, freq, vol, dur, type) {
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, at);
+  g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  o.connect(g); g.connect(a.destination); o.start(at); o.stop(at + dur + 0.03);
+}
+const tickStep = rem => rem <= 5000 ? 250 : rem <= 10000 ? 500 : 1000;   // one tick a second, then two, then four
+function tickLoop() {
+  if (!G || G.ph !== 'q' || !soundOn || document.hidden) return;
+  const t = now(); if (t > G.dl + 200) return;
+  const a = audio(); if (!a) return;
+  if (nextTick < t - 300 || nextTick > G.dl) { const s = tickStep(G.dl - t); nextTick = G.dl - Math.floor((G.dl - t) / s) * s; }
+  while (nextTick < t + 120) {
+    const rem = G.dl - nextTick, at = a.currentTime + Math.max(0, nextTick - t) / 1000;
+    if (rem <= 0) {   // time is up: two falling notes
+      const key = G.qi + ':' + G.t0;
+      if (upKey !== key) { upKey = key; tone(a, at, 440, 0.32, 0.3, 'sawtooth'); tone(a, at + 0.22, 330, 0.32, 0.55, 'sawtooth'); }
+      break;
+    }
+    const u = Math.max(0, Math.min(1, 1 - rem / 10000));   // 0 until ten seconds are left, then rising to 1
+    tone(a, at, (tickNo++ % 2 ? 820 : 1040) * (1 + 0.45 * u), 0.07 + 0.3 * u, 0.05 + 0.03 * u, u > 0.5 ? 'square' : 'triangle');
+    nextTick += tickStep(rem);
+  }
+}
+function sndLabel() { const b = $('#s-snd'); b.textContent = soundOn ? 'Sound on' : 'Sound off'; b.setAttribute('aria-pressed', String(soundOn)); }
+$('#s-snd').addEventListener('click', () => {
+  soundOn = !soundOn; store.set(SNDKEY, soundOn); sndLabel();
+  if (soundOn) { const a = audio(); if (a) tone(a, a.currentTime, 1040, 0.2, 0.06, 'triangle'); }
+});
+const unlockSound = () => { if (G && soundOn) audio(); };   // browsers only let sound start after a click or a key press
+document.addEventListener('pointerdown', unlockSound, true);
+document.addEventListener('keydown', unlockSound, true);
+
 function openStage() {
   rKey = ''; show('v-stage'); wantAwake = true; keepAwake();
   if (hnet) hnet.stop();
@@ -925,6 +966,7 @@ function openStage() {
   hnet.onConnect = () => publishNow();
   hnet.start(hnet.uTopic);
   clearInterval(hTick); hTick = setInterval(hostTick, 200);
+  clearInterval(sndT); sndT = setInterval(tickLoop, 50); sndLabel(); if (soundOn) audio();   // wake the sound engine while the host's click is still fresh
   saveGame(true); renderStage();
 }
 function onHostMsg(m) {
@@ -987,7 +1029,7 @@ function hostTick() {
 function closeGame() {
   const n = hnet; hnet = null; activeNet = null;
   if (n) { n.pub(n.sTopic, null, true, 1); setTimeout(() => n.stop(), 1500); }
-  clearInterval(hTick); G = null; wantAwake = false; store.del(GKEY);
+  clearInterval(hTick); clearInterval(sndT); G = null; wantAwake = false; store.del(GKEY);
 }
 function kick(p) { const pl = G.P[p]; if (!pl) return; delete G.P[p]; G.order = G.order.filter(x => x !== p); G.K.push(p); rerank(); changed(); }
 function csv() {
