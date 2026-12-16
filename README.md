@@ -1,6 +1,6 @@
 # Live Quiz
 
-A free live quiz game that runs entirely in the browser. The host shows questions on a big screen; players join with a game PIN and answer on their phones.
+A free live quiz game that runs entirely in the browser. The host shows questions on a big screen; players join with a game PIN and answer on their phones or computers.
 
 **Play:** https://palashpaul3543.github.io/quiz/
 
@@ -19,7 +19,9 @@ Each quiz has two switches: **Faster answers score more** (a correct answer earn
 
 ## Join as a player
 
-Scan the QR code on the big screen, or open https://palashpaul3543.github.io/quiz/ and type the PIN and a nickname.
+Scan the QR code on the big screen, or open https://palashpaul3543.github.io/quiz/ and type the PIN and a nickname. A phone, tablet, laptop or PC all work.
+
+Each player's screen shows the question and its answers, then the correct answer with how many players chose each one, then the scoreboard. Pictures attached to a question show on the host's screen only.
 
 ## How it works
 

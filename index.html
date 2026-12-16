@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Live Quiz</title>
-<meta name="description" content="A free live quiz game. The host shows questions on a big screen; players join with a game PIN and answer on their phones.">
+<meta name="description" content="A free live quiz game. The host shows questions on a big screen; players join with a game PIN and answer on their phones or computers.">
 <meta name="theme-color" content="#121428">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%222%22 y=%222%22 width=%2213%22 height=%2213%22 rx=%223%22 fill=%22%23e4473d%22/%3E%3Crect x=%2217%22 y=%222%22 width=%2213%22 height=%2213%22 rx=%223%22 fill=%22%232a6fdc%22/%3E%3Crect x=%222%22 y=%2217%22 width=%2213%22 height=%2213%22 rx=%223%22 fill=%22%23f2b200%22/%3E%3Crect x=%2217%22 y=%2217%22 width=%2213%22 height=%2213%22 rx=%223%22 fill=%22%230c9a74%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -129,6 +129,39 @@ button{cursor:pointer}
 .top3.own{margin-top:8px}
 .lbr{margin:0;padding:6px 16px;border-radius:99px;font-weight:700}
 .lbr.good{background:var(--ok)}.lbr.bad{background:var(--bad)}.lbr.none{background:var(--ink3)}
+.rvw{flex:1;display:flex;flex-direction:column;gap:12px}
+.rvb{border-radius:18px;padding:12px 16px;text-align:center}
+.rvb.good{background:var(--ok)}.rvb.bad{background:var(--bad)}.rvb.none{background:var(--ink3)}
+.rvb .rt{font-size:clamp(26px,7vw,34px)}
+.rvb .rp{font-size:22px}
+.rvb .rr{margin:4px 0 0;font-size:16px}
+.rvw .pq{margin:2px 0 0}
+.rvo{flex:none}
+.rvo .opt{pointer-events:none}
+.rvo .opt.no{opacity:.36}
+.rvo .opt.no.mine{opacity:.7}
+.rvo .opt.yes{box-shadow:inset 0 0 0 4px #fff}
+.rvo .opt span{flex:1}
+.rvo .tag{flex:none;font-size:12px;font-weight:800;font-style:normal;background:#fff;color:var(--text);border-radius:99px;padding:3px 9px;white-space:nowrap}
+.rvo .opt em{flex:none;font-style:normal;font-weight:800;font-variant-numeric:tabular-nums;min-width:1.5em;text-align:right}
+.rvn{font-size:14px;text-align:center}
+.locked .pq{margin:0}
+@media (min-width:760px){
+.pmain{width:100%;max-width:980px;margin:0 auto;padding:22px 28px 28px}
+.pq{font-size:clamp(22px,2.4vw,32px);text-align:center;margin-bottom:20px}
+.pq.l1{font-size:clamp(19px,2vw,26px)}
+.pq.lg{font-size:clamp(28px,3.4vw,44px)}
+.pq.lg.l1{font-size:clamp(22px,2.6vw,32px)}
+.opts{gap:14px}
+.opt{font-size:clamp(19px,1.8vw,25px);padding:16px 20px}
+.opts.col{grid-auto-rows:minmax(76px,auto)}
+.top3{width:min(100%,520px)}
+.top3 li{font-size:19px;padding:12px 18px}
+.top3.ldr{--rh:52px}
+.lbr{font-size:18px}
+.rvb{padding:16px 20px}
+.rvo .tag{font-size:14px;padding:4px 11px}
+}
 .spin{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,.15);border-top-color:var(--acc);animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 </style>
@@ -849,7 +882,7 @@ function hostTick() {
   if (!G) return;
   const t = now();
   if (G.ph === 'pre' && t >= G.preEnd) openAnswers();
-  else if (G.ph === 'q' && t >= G.dl + GRACE) closeQuestion();
+  else if (G.ph === 'q' && (t >= G.dl + GRACE || allAnswered())) closeQuestion();
   else if (autoRev() && t >= G.revEnd) { autoAt = t; next(); }
   let ch = false;
   for (const p of players()) { const on = t - G.P[p].seen < 25000; if (on !== G.P[p].on) { G.P[p].on = on; ch = true; } }
@@ -946,7 +979,7 @@ const VIEWS = {
     return `<div class="lobby">
       <div class="jc">
         <div>
-          <p class="lbl">Join on your phone at</p>
+          <p class="lbl">Join at</p>
           <p class="url">${base ? esc(shortUrl(base)) : 'your quiz\u2019s web address'}</p>
           <div class="acts">${link ? `<button type="button" class="btn" id="lb-copy">Copy join link</button><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Try it as a player</a>` : ''}</div>
         </div>
@@ -1248,13 +1281,18 @@ function renderPlayer() {
     const q = m.q, a = P.mine[m.qi], acked = Array.isArray(m.x) && m.x.includes(P.p), late = timeUp(m.qi);
     if (a != null || acked) {
       key = `q${m.qi}:a${a ?? 'x'}`;
-      html = `<div class="locked">${cdHTML}<p class="kick">Locked in</p>${a != null ? `<div class="opt t${L[a]}"><b>${L[a]}</b><span>${esc(q.o[a])}</span></div>` : ''}<p class="ack" id="pl-ack">Sending\u2026</p><p class="sub">Wait for everyone else to answer.</p></div>`;
-    } else if (late) { key = `q${m.qi}:late`; html = `<div class="center"><p class="big1">Time\u2019s up</p><p class="sub">The answer is coming up on the big screen.</p></div>`; }
+      html = `<div class="locked">${cdHTML}<p class="pq${q.x.length > 120 ? ' l1' : ''}">${esc(q.x)}</p><p class="kick">Locked in</p>${a != null ? `<div class="opt t${L[a]}"><b>${L[a]}</b><span>${esc(q.o[a])}</span></div>` : ''}<p class="ack" id="pl-ack">Sending\u2026</p><p class="sub">Wait for everyone else to answer.</p></div>`;
+    } else if (late) { key = `q${m.qi}:late`; html = `<div class="center"><p class="big1">Time\u2019s up</p><p class="sub">The answer is coming up.</p></div>`; }
     else {
       const long = q.o.some(o => o.length > 26);
       key = `q${m.qi}:open`;
       html = `${cdHTML}<p class="pq${q.x.length > 120 ? ' l1' : ''}">${esc(q.x)}</p><div class="opts ${long ? 'col' : 'grid'}${q.o.some(o => o.length > 60) ? ' sm' : ''}">${q.o.map((o, j) => `<button type="button" class="opt t${L[j]}" data-ans="${j}"><b>${L[j]}</b><span>${esc(o)}</span></button>`).join('')}</div>`;
     }
+  }
+  else if (m.ph === 'rev' && m.q && Array.isArray(m.q.o) && m.P && m.P[P.p]) {
+    const mine = m.P[P.p], ok = mine.a === m.c, none = mine.a == null || mine.a < 0, d = Array.isArray(m.d) ? m.d : [];
+    key = 'rev' + m.qi;
+    html = `<div class="rvw"><div class="rvb ${none ? 'none' : ok ? 'good' : 'bad'}"><p class="rt">${none ? 'No answer' : ok ? 'Correct' : 'Incorrect'}</p>${ok ? `<p class="rp">+${num(mine.p)}</p>` : ''}<p class="rr">${ord(mine.r)} of ${m.n} \u00b7 ${num(mine.s)} pts</p></div><p class="pq${m.q.x.length > 120 ? ' l1' : ''}">${esc(m.q.x)}</p><div class="opts col rvo">${m.q.o.map((o, j) => `<div class="opt t${L[j]} ${j === m.c ? 'yes' : 'no'}${j === mine.a ? ' mine' : ''}"><b>${L[j]}</b><span>${esc(o)}</span>${j === mine.a ? '<i class="tag">You</i>' : ''}${j === m.c ? '<i class="tag">\u2713 Correct</i>' : ''}<em>${d[j] == null ? '' : d[j]}</em></div>`).join('')}</div><p class="sub rvn">The numbers show how many players chose each answer.</p></div>`;
   }
   else if (m.ph === 'board' && m.q && m.P && m.P[P.p]) {
     const mine = m.P[P.p], ok = mine.a === m.c, none = mine.a == null || mine.a < 0;
