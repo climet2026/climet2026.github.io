@@ -3,20 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Live Quiz</title>
+<title>CliMet 2026 Quiz</title>
 <meta name="description" content="A free live quiz game. The host shows questions on a big screen; players join with a game PIN and answer on their phones or computers.">
-<meta name="theme-color" content="#121428">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%222%22 y=%222%22 width=%2213%22 height=%2213%22 rx=%223%22 fill=%22%23e4473d%22/%3E%3Crect x=%2217%22 y=%222%22 width=%2213%22 height=%2213%22 rx=%223%22 fill=%22%232a6fdc%22/%3E%3Crect x=%222%22 y=%2217%22 width=%2213%22 height=%2213%22 rx=%223%22 fill=%22%23f2b200%22/%3E%3Crect x=%2217%22 y=%2217%22 width=%2213%22 height=%2213%22 rx=%223%22 fill=%22%230c9a74%22/%3E%3C/svg%3E">
+<meta name="theme-color" content="#10766a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%222%22 y=%222%22 width=%2213%22 height=%2213%22 rx=%223%22 fill=%22%23c2410c%22/%3E%3Crect x=%2217%22 y=%222%22 width=%2213%22 height=%2213%22 rx=%223%22 fill=%22%232b5fa8%22/%3E%3Crect x=%222%22 y=%2217%22 width=%2213%22 height=%2213%22 rx=%223%22 fill=%22%23f6a900%22/%3E%3Crect x=%2217%22 y=%2217%22 width=%2213%22 height=%2213%22 rx=%223%22 fill=%22%2310766a%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@700;900&family=Poppins:wght@400;500;600;700;800&display=swap">
 <style>
 :root{
-  --ink:#121428;--ink2:#1b1f3e;--ink3:#282d58;--line:rgba(255,255,255,.14);--dim:rgba(255,255,255,.7);
-  --paper:#f4f4f8;--text:#16182c;--muted:#5d6080;--rule:#dcdde8;
-  --acc:#ff5a4a;--ok:#14a873;--bad:#e5464e;
-  --A:#e4473d;--B:#2a6fdc;--C:#f2b200;--D:#0c9a74;
-  --font:Lexend,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --ink:#f3f8f7;--ink2:#fff;--ink3:#e4f3ef;--line:#d3e8e5;--dim:#55625f;
+  --paper:#f3f8f7;--text:#1a1a1a;--muted:#55625f;--rule:#d3e8e5;
+  --teal:#10766a;--mist:#d4f0ea;--gold:#f6a900;--gold-d:#a87300;--abyss:#000c0e;
+  --acc:#10766a;--ok:#10766a;--bad:#c2410c;
+  --A:#c2410c;--B:#2b5fa8;--C:#f6a900;--D:#10766a;
+  --font:Poppins,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --head:Lato,Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;min-height:100%}
@@ -67,7 +69,7 @@ button{cursor:pointer}
 </style>
 <main id="v-join" class="view">
   <form id="jf" class="jcard" autocomplete="off" novalidate>
-    <div class="logo"><span class="lgd" aria-hidden="true"><i class="tA"></i><i class="tB"></i><i class="tC"></i><i class="tD"></i></span>Live Quiz</div>
+    <div class="logo"><span class="lgd" aria-hidden="true"><i class="tA"></i><i class="tB"></i><i class="tC"></i><i class="tD"></i></span>CliMet 2026 Quiz</div>
     <label for="j-pin">Game PIN</label>
     <input id="j-pin" inputmode="numeric" maxlength="7" placeholder="123 456" autocomplete="off" enterkeyhint="next">
     <label for="j-name">Your name</label>
@@ -244,7 +246,7 @@ button{cursor:pointer}
 </style>
 <main id="v-setup" class="view">
   <header class="sbar">
-    <div class="logo"><span class="lgd" aria-hidden="true"><i class="tA"></i><i class="tB"></i><i class="tC"></i><i class="tD"></i></span>Live Quiz</div>
+    <div class="logo"><span class="lgd" aria-hidden="true"><i class="tA"></i><i class="tB"></i><i class="tC"></i><i class="tD"></i></span>CliMet 2026 Quiz</div>
     <div class="sbar-r" id="lib-bar">
       <button class="btn pri" id="lib-new" type="button">+ New quiz</button>
     </div>
@@ -435,6 +437,79 @@ time: 20</pre>
 .restbl th{color:var(--dim);font-weight:600;font-size:14px}
 .restbl .n{text-align:right;font-variant-numeric:tabular-nums}
 .restbl td:nth-child(2){max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+<style>
+/* CliMet 2026 theme, after the workshop website: mint page, teal bars and headings, gold actions, Lato over Poppins. */
+body,body.light{background:radial-gradient(1100px 560px at 88% -12%,var(--mist) 0,transparent 62%),var(--ink);background-attachment:fixed;color:var(--text)}
+:focus-visible{outline-color:var(--gold)}
+h1,h2,.logo,.qx,.big1,.rt,.rp,.pq,.ttl,.jc .pin,.ring span,.ac b,.dbar b,.fin .fr,.blk,.pn,.sc,.rk,.cd span,#j-pin{font-family:var(--head)}
+.logo{font-weight:900;letter-spacing:0}
+
+.btn,.light .btn,.dlg .btn{background:var(--mist);color:var(--teal);border-radius:10px}
+.btn.pri,.light .btn.pri,.dlg .btn.pri{background:var(--gold);color:var(--abyss);font-weight:700}
+.btn.ghost,.light .btn.ghost,.dlg .btn.ghost{background:#fff;color:var(--teal);box-shadow:inset 0 0 0 1.5px var(--teal)}
+.btn.big{border-radius:12px}
+#toast{background:var(--abyss);color:#fff}
+
+.tbar,.pbar,.sbar{background:var(--teal);color:#fff;border-bottom:0;--dim:rgba(255,255,255,.84);--line:rgba(255,255,255,.4)}
+.tbar .btn.ghost,.sbar .btn.ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6)}
+.net{background:rgba(255,255,255,.16);color:#fff}
+.sbar .lgd{background:#fff;padding:4px;border-radius:7px}
+.tile.no{opacity:.45}
+.rvo .opt.no{opacity:.5}
+.rvo .opt.no.mine{opacity:.8}
+.tile.yes{box-shadow:inset 0 0 0 4px #fff,0 0 0 4px var(--gold)}
+.rvo .opt.yes{box-shadow:inset 0 0 0 3px #fff,0 0 0 4px var(--gold)}
+
+.jcard{background:#fff;box-shadow:0 14px 44px rgba(16,118,106,.12)}
+.jcard .logo{color:var(--teal)}
+.jcard input{background:var(--ink);border-color:var(--line)}
+.jcard input:focus{border-color:var(--teal)}
+.jmsg{color:var(--bad)}
+
+.big1{color:var(--teal);font-weight:900}
+.kick{color:var(--gold-d);text-transform:uppercase;letter-spacing:.06em}
+.cdb,.prebar{background:var(--line)}
+.ack.ok{color:var(--teal)}
+.res,.rvb,.lbr{color:#fff}
+.res.none,.rvb.none,.lbr.none{background:var(--mist);color:var(--teal)}
+.top3 li{background:#fff;box-shadow:inset 0 0 0 1.5px var(--line)}
+.top3 li.me{background:var(--teal);color:#fff;box-shadow:none}
+.top3 li.gap{background:none;box-shadow:none}
+.spin{border-color:var(--line);border-top-color:var(--teal)}
+
+.sctl{background:#fff}
+.jc{border:1px solid var(--line);box-shadow:0 14px 44px rgba(16,118,106,.1)}
+.jc .url{color:var(--teal)}
+.jc .pin{font-weight:900}
+.jc .acts .btn{background:var(--mist);color:var(--teal)}
+.roster h2,.board h1,.end-h{color:var(--teal)}
+.chip{background:var(--mist);color:var(--teal)}
+.kx:hover{background:rgba(16,118,106,.14);color:var(--teal)}
+.qx{color:var(--teal);font-weight:900}
+.ring .rb{stroke:var(--line)}
+.ring.low .rf{stroke:var(--bad)}
+.dbar.yes span{color:var(--text)}
+.got b{color:var(--teal)}
+.ranks li{background:#fff;box-shadow:inset 0 0 0 1.5px var(--line)}
+.ranks li.ldr-top{background:var(--teal);color:#fff;box-shadow:none}
+.rk{background:var(--mist);color:var(--teal)}
+.ranks li.ldr-top .rk{background:var(--gold);color:var(--abyss)}
+.mv.up{color:#0f8a5f}.mv.dn{color:var(--bad)}
+.ranks li.ldr-top .mv.up{color:#c5f5e3}
+.ranks li.ldr-top .mv.dn{color:#ffd3c4}
+.p1 .blk{background:var(--gold);color:var(--abyss)}
+.p2 .blk{background:var(--teal);color:#fff}
+.p3 .blk{background:#58bcb8;color:#06332f}
+
+.qn{background:var(--teal)}
+.lnk{color:var(--teal)}
+.add{border-color:#b4d8dc;color:var(--teal)}
+.ttl{font-weight:900;color:var(--teal)}
+.resume{border-color:var(--gold)}
+.lib-h h1{font-weight:900;color:var(--teal);border-left:5px solid var(--gold);padding-left:12px}
+.zc-t h2{font-weight:900}
+.dlg h2{color:var(--teal)}
 </style>
 <main id="v-stage" class="view">
   <header class="tbar">

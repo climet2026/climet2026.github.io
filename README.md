@@ -1,4 +1,4 @@
-# Live Quiz
+# CliMet 2026 Live Quiz
 
 A free live quiz game that runs entirely in the browser. The host shows questions on a big screen; players join with a game PIN and answer on their phones or computers.
 
