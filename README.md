@@ -33,4 +33,6 @@ To use your own relay, add `?relay=wss://your-broker.example:443/mqtt` to the ad
 
 ## Credits
 
+The look follows the CliMet 2026 workshop website, and the page carries the IIT Kharagpur emblem and the CliMet 2026 wordmark from that site.
+
 Bundles [MQTT.js](https://github.com/mqttjs/MQTT.js) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), both under the MIT license.
