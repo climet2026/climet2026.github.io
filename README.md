@@ -2,11 +2,13 @@
 
 A free live quiz game that runs entirely in the browser. The host shows questions on a big screen; players join with a game PIN and answer on their phones or computers.
 
-**Play:** https://palashpaul3543.github.io/quiz/
+**Play:** https://climet2026.github.io/
+
+The same game is also served at https://palashpaul3543.github.io/quiz/, and the short link https://is.gd/climet2026 forwards there. Players can join from any of these addresses, whichever one the host uses.
 
 ## Host a session
 
-1. Open https://palashpaul3543.github.io/quiz/#host on the computer connected to the projector or shared screen. This page lists your quizzes.
+1. Open https://climet2026.github.io/#host on the computer connected to the projector or shared screen. This page lists your quizzes.
 2. Press **+ New quiz** to write one, or **Edit** to change one. Type the questions, or paste a list with **Import / export**.
 3. Press **Start** next to the quiz you want to run. The lobby shows the join address, a 6-digit PIN and a QR code.
 4. When everyone is in, press **Start quiz** (or Space).
@@ -19,7 +21,7 @@ Each quiz has two switches: **Faster answers score more** (a correct answer earn
 
 ## Join as a player
 
-Scan the QR code on the big screen, or open https://palashpaul3543.github.io/quiz/ and type the PIN and a nickname. A phone, tablet, laptop or PC all work.
+Scan the QR code on the big screen, or open https://climet2026.github.io/ and type the PIN and a nickname. A phone, tablet, laptop or PC all work.
 
 Each player's screen shows the question and its answers, then the correct answer with how many players chose each one, then the scoreboard. Pictures attached to a question show on the host's screen only.
 
