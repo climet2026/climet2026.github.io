@@ -219,6 +219,7 @@ button{cursor:pointer}
       <input id="ed-title" class="ttl" maxlength="80" placeholder="Quiz title" aria-label="Quiz title">
       <div class="smeta-r">
         <label class="sw"><input type="checkbox" id="ed-speed" checked> Faster answers score more</label>
+        <label class="sw"><input type="checkbox" id="ed-auto" checked> Show scoreboard automatically</label>
         <span id="ed-sum"></span>
       </div>
     </section>
@@ -567,6 +568,7 @@ function cardHTML(q, i) {
 function renderEditor() {
   $('#ed-title').value = quiz.title || '';
   $('#ed-speed').checked = quiz.speed !== false;
+  $('#ed-auto').checked = quiz.auto !== false;
   $('#ed-list').innerHTML = quiz.qs.map(cardHTML).join('') || '<p class="empty">No questions yet. Add one, or paste a list with Import / export.</p>';
   $('#ed-note').textContent = quiz.sample ? 'These are sample questions. Edit them, or paste your own list with Import / export.' : '';
   summary();
@@ -627,6 +629,7 @@ $('#ed-file').addEventListener('change', e => {
 });
 $('#ed-title').addEventListener('input', e => { quiz.title = e.target.value; touched(); });
 $('#ed-speed').addEventListener('change', e => { quiz.speed = e.target.checked; touched(); });
+$('#ed-auto').addEventListener('change', e => { quiz.auto = e.target.checked; touched(); });
 $('#ed-add').addEventListener('click', () => {
   const last = quiz.qs[quiz.qs.length - 1];
   quiz.qs.push(fixQ({ x: '', o: ['', '', '', ''], c: 0, l: last ? last.l : 20 }));
@@ -694,7 +697,7 @@ $('#io-replace').addEventListener('click', () => doImport(true));
 $('#io-append').addEventListener('click', () => doImport(false));
 
 /* ================= HOST: live game ================= */
-const GRACE = 1200;
+const GRACE = 1200, REV_MS = 5000;
 let G = null, hnet = null, pubT = null, lastPub = 0, gSaveT = null, rKey = '', hTick = null, renderQueued = false;
 const preMs = q => Math.min(7000, 3000 + q.x.length * 30);
 function joinBase() { return /^https?:$/.test(location.protocol) ? location.href.split('#')[0] : (store.get(JBKEY, '') || ''); }
@@ -754,7 +757,7 @@ function startGame() {
     return { id: q.id, x: q.x.trim(), o: pairs.map(p => p[0]), c: pairs.findIndex(p => p[1]), l: q.l };
   });
   const pin = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
-  G = { v: 1, pin, gid: rid(8), seq: 0, ph: 'lobby', qi: -1, t0: 0, dl: 0, preEnd: 0, created: now(), title: (quiz.title || '').trim() || 'Live quiz', speed: quiz.speed !== false, qs, P: {}, order: [], A: {}, K: [] };
+  G = { v: 1, pin, gid: rid(8), seq: 0, ph: 'lobby', qi: -1, t0: 0, dl: 0, preEnd: 0, created: now(), title: (quiz.title || '').trim() || 'Live quiz', speed: quiz.speed !== false, auto: quiz.auto !== false, revEnd: 0, qs, P: {}, order: [], A: {}, K: [] };
   openStage();
 }
 function openStage() {
@@ -793,12 +796,16 @@ function onHostMsg(m) {
 }
 function beginQuestion(i) { G.qi = i; G.preEnd = now() + preMs(G.qs[i]); G.A[i] = G.A[i] || {}; setPhase('pre'); }
 function openAnswers() { const q = G.qs[G.qi]; G.t0 = now(); G.dl = G.t0 + q.l * 1000; setPhase('q'); }
+let autoAt = 0;
+const autoRev = () => !!(G && G.ph === 'rev' && G.auto && G.revEnd);
+const userNext = () => { if (now() - autoAt > 800) next(); };
+const autoHint = () => `${G.qi >= G.qs.length - 1 ? 'Final results' : 'Scoreboard'} in ${Math.max(0, Math.ceil((G.revEnd - now()) / 1000))} s \u00b7 Space to show it now`;
 function closeQuestion() {
   if (!G || G.ph !== 'q') return;
   const q = G.qs[G.qi], A = G.A[G.qi] || {};
   for (const p of players()) G.P[p].pr = G.P[p].r;
   for (const p in A) { const x = A[p]; x.pts = x.a === q.c ? (G.speed ? Math.round(1000 * (1 - x.ms / (q.l * 1000) / 2)) : 1000) : 0; if (G.P[p]) G.P[p].s += x.pts; }
-  rerank(); setPhase('rev');
+  rerank(); G.revEnd = now() + REV_MS; setPhase('rev');
 }
 function next() {
   if (!G) return;
@@ -813,6 +820,7 @@ function hostTick() {
   const t = now();
   if (G.ph === 'pre' && t >= G.preEnd) openAnswers();
   else if (G.ph === 'q' && t >= G.dl + GRACE) closeQuestion();
+  else if (autoRev() && t >= G.revEnd) { autoAt = t; next(); }
   let ch = false;
   for (const p of players()) { const on = t - G.P[p].seen < 25000; if (on !== G.P[p].on) { G.P[p].on = on; ch = true; } }
   if (ch) queueRender();
@@ -983,7 +991,7 @@ function renderStage() {
   nb.hidden = G.ph === 'end';
   nb.textContent = G.ph === 'rev' ? (G.qi >= G.qs.length - 1 ? 'Final results' : 'Scoreboard') : NEXT[G.ph] || 'Next';
   nb.disabled = G.ph === 'lobby' && !n;
-  $('#s-hint').textContent = G.ph === 'lobby' ? (n ? 'Press Space to start when everyone is in' : 'Waiting for players\u2026') : G.ph === 'end' ? '' : 'Space or \u2192 for next';
+  $('#s-hint').textContent = G.ph === 'lobby' ? (n ? 'Press Space to start when everyone is in' : 'Waiting for players\u2026') : G.ph === 'end' ? '' : autoRev() ? autoHint() : 'Space or \u2192 for next';
   if (G.ph === 'lobby') {
     syncChips();
     const h = $('#lb-n'); if (h) h.textContent = n ? plural(n, 'player') + ' in' : 'Waiting for players';
@@ -993,6 +1001,7 @@ function renderStage() {
 function updateLive() {
   if (!G) return;
   const t = now();
+  if (autoRev()) $('#s-hint').textContent = autoHint();
   if (G.ph === 'pre') { const q = G.qs[G.qi], el = $('#pre-i'); if (el) el.style.width = Math.max(0, Math.min(100, (G.preEnd - t) / preMs(q) * 100)) + '%'; }
   if (G.ph === 'q') {
     const q = G.qs[G.qi], rem = Math.max(0, G.dl - t), secs = Math.ceil(rem / 1000);
@@ -1005,7 +1014,7 @@ function updateLive() {
     const al = $('#ac-l'); if (al) al.textContent = `of ${players().length} answered`;
   }
 }
-$('#s-next').addEventListener('click', next);
+$('#s-next').addEventListener('click', userNext);
 $('#s-main').addEventListener('click', async e => {
   const k = e.target.closest('[data-kick]');
   if (k && G) { const p = k.dataset.kick, pl = G.P[p]; if (pl && await confirmBox(`Remove ${pl.n} from the game?`, 'Remove')) kick(p); return; }
@@ -1029,7 +1038,7 @@ $('#s-end').addEventListener('click', async () => {
 $('#s-full').addEventListener('click', () => { try { const r = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(() => {}); } catch {} });
 document.addEventListener('keydown', e => {
   if (!G || !$('#v-stage').classList.contains('on') || e.target.closest('input,textarea,select,dialog')) return;
-  if ([' ', 'Enter', 'ArrowRight', 'PageDown'].includes(e.key)) { if (e.target.closest('button') && e.key !== 'ArrowRight' && e.key !== 'PageDown') return; e.preventDefault(); next(); }
+  if ([' ', 'Enter', 'ArrowRight', 'PageDown'].includes(e.key)) { if (e.target.closest('button') && e.key !== 'ArrowRight' && e.key !== 'PageDown') return; e.preventDefault(); userNext(); }
 });
 
 /* ----- host: setup screen, resume ----- */
@@ -1045,6 +1054,7 @@ function openSetup() {
 $('#ed-resume-go').addEventListener('click', () => {
   const g = store.get(GKEY); if (!g) return;
   G = g; G.seq += 1000; const t = now(); for (const p in G.P) G.P[p].seen = t;
+  if (G.ph === 'rev') G.revEnd = t + REV_MS;
   openStage(); publishNow();
 });
 $('#ed-resume-x').addEventListener('click', async () => {
